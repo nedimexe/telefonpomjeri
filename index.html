@@ -307,7 +307,7 @@ const go=q=>`https://www.google.com/search?btnI=1&q=${enc(q)}`;
 const pm=n=>P.find(p=>p[0]===n);
 const lucky1=(sh,n)=>go(gq("site:"+SHQ(sh),n,(pm(n)||[])[1]));
 const luckyG=(n,u)=>go(gq(u?"site:"+SHQ(OLX):"("+SH.map(s=>"site:"+SHQ(s)).join(" OR ")+")",n,(pm(n)||[])[1]));
-const lucky=(n,u)=>location.protocol==="file:"?luckyG(n,u):`/go?q=${enc(n)}${u?"&u=1":""}`;
+const lucky=luckyG;
 const shopLinks=(n,u)=>(u?[OLX]:SH).map(s=>`<a href="${lucky1(s,n)}" target="_blank" rel="noopener">${s[0]}</a>`).join("");
 const nv=$("#nv"),sc=$("#sc");
 function menu(o){nv.classList.toggle("open",o);sc.classList.toggle("open",o)}
@@ -324,20 +324,26 @@ $("#br").innerHTML='<option value="">Svejedno</option>'+uniq(P.map(p=>p[1])).map
 $("#col").innerHTML='<option value="">Svejedno</option>'+uniq(P.flatMap(p=>p[6])).map(b=>`<option>${b}</option>`).join("");
 const Y={"iPhone 17e":2026,"Samsung Galaxy S26":2026,"Samsung Galaxy S26+":2026,"Samsung Galaxy S26 Ultra":2026,"Samsung Galaxy A37":2026,"Samsung Galaxy A57":2026,"Samsung Galaxy Z Fold8":2026,"iPhone 16e":2025,"iPhone 16":2024,"iPhone 16 Plus":2024,"iPhone 16 Pro":2024,"iPhone 16 Pro Max":2024,"iPhone 15":2023,"iPhone 15 Plus":2023,"iPhone 14":2022,"iPhone 13":2021,"Samsung Galaxy A16":2024,"Samsung Galaxy A06":2024,"Samsung Galaxy S24 FE":2024,"Samsung Galaxy S24 Ultra":2024,"Samsung Galaxy Z Flip6":2024,"Redmi 14C":2024,"Redmi 13":2024,"Redmi Note 14":2024,"Redmi Note 14 Pro":2024,"Redmi Note 14 Pro+":2024,"Xiaomi 14T":2024,"Xiaomi 14T Pro":2024,"Google Pixel 9":2024,"Google Pixel 9 Pro":2024,"Motorola Moto G85":2024,"Honor X7c":2024,"Realme 14x 5G":2024};
 const bar=v=>`<b style="width:${v*10}%"></b>`;
-$("#go").onclick=()=>{bump();
+$("#go").onclick=async()=>{bump();
  const bud=+$("#bud").value||0,os=$("#os").value,br=$("#br").value,ram=+$("#ram").value,mem=+$("#mem").value,col=$("#col").value,siz=$("#siz").value,g5=$("#g5").checked;
  const w={cam:1,bat:1,perf:1};
  document.querySelectorAll("#pr input[value]:checked").forEach(c=>w[c.value]=3);
  const ok=p=>(!os||p[3]===os)&&(!br||p[1]===br)&&p[4]>=ram&&p[5]>=mem&&(!col||p[6].includes(col))&&(!g5||p[7])&&(!siz||(siz==="s"?p[8]<=6.4:p[8]>=6.5));let all=P.filter(p=>p[2]<=bud&&ok(p)),near=false;
  let l=all.filter(p=>!p[13]);if(l.length<2)l=l.concat(all.filter(p=>p[13]));
  l.forEach(p=>p.s=p[10]*w.perf+p[11]*w.cam+p[12]*w.bat+p[2]/bud*4+((Y[p[0]]||2025)-2025)*2.5-(p[13]?20:0));
- l.sort((x,y)=>y.s-x.s);l=l.slice(0,2);
+ l.sort((x,y)=>y.s-x.s);l=l.slice(0,10);
  const r=$("#res");
- if(!l.length){r.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>Nema telefona za ${bud} KM</h3><p>Za taj budžet i izabrane filtere nemamo nijedan telefon u bazi. Povećaj budžet ili popusti neki filter.</p></div>`;return}
- r.innerHTML=(near?`<div class="card" style="grid-column:1/-1"><b>Za ${bud} KM nema novog telefona s tim izborom.</b> Evo najbližeg po cijeni, malo iznad budžeta.</div>`:"")+l.map((p,i)=>`<div class="card"><div class="rank">${i?"Druga opcija":"Prvi izbor"}</div><h3>${p[0]}</h3><div class="price">od ${p[2]} KM</div>
+ const none=m=>{r.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>${m}</h3><p>Povećaj budžet ili popusti neki filter.</p></div>`};
+ if(!l.length)return none(`Nema telefona za ${bud} KM`);
+ r.innerHTML=`<div class="card" style="grid-column:1/-1"><b>Tražim u prodavnicama…</b></div>`;
+ const chk=await Promise.all(l.map(p=>fetch(`/api/find?q=${enc(p[0])}&u=${p[13]?1:0}&p=${p[2]}`).then(x=>x.json()).then(j=>({p,url:j.url,shop:j.shop})).catch(()=>({p,err:1}))));
+ const off=chk.every(c=>c.err);
+ const got=off?l.slice(0,2).map(p=>({p,url:lucky(p[0],p[13]),shop:""})):chk.filter(c=>c.url).slice(0,2);
+ if(!got.length)return none(`Trenutno nema telefona za ${bud} KM u prodavnicama`);
+ r.innerHTML=got.map(({p,url,shop},i)=>`<div class="card"><div class="rank">${i?"Druga opcija":"Prvi izbor"}</div><h3>${p[0]}</h3><div class="price">od ${p[2]} KM</div>
  <div class="tags"><span>${p[4]} GB RAM</span><span>${p[5]} GB</span><span>${p[8]}"</span><span>${p[9]} mAh</span>${p[7]?"<span>5G</span>":""}${p[13]?"<span>Polovan</span>":""}<span>${p[6].join(", ")}</span></div>
  <div class="bars"><div>Performanse${bar(p[10])}</div><div>Kamera${bar(p[11])}</div><div>Baterija${bar(p[12])}</div></div>
- <a class="btn" style="display:inline-block;text-decoration:none;margin-top:18px" href="${lucky(p[0],p[13])}" target="_blank" rel="noopener">Pogledaj telefon →</a><div class="shops"><small>${p[13]?"Polovan, traži na OLX-u:":"Ili traži u drugoj prodavnici:"}</small>${shopLinks(p[0],p[13])}</div></div>`).join("");
+ <a class="btn" style="display:inline-block;text-decoration:none;margin-top:18px" href="${url}" target="_blank" rel="noopener">Pogledaj telefon${shop?" ("+shop+")":""} →</a></div>`).join("");
 };
 
 // poređenje
