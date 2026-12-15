@@ -121,6 +121,23 @@ nav .soc a{background:var(--bg);color:var(--ink);padding:12px;gap:0}
  .mo-p i{width:30px;height:30px}
  .verdict{font-size:20px;padding:20px}
 }
+
+/* --- Uporedi na telefonu: sve stane na ekran, bez listanja u stranu --- */
+@media(max-width:700px){
+ #uporedi .grid{grid-template-columns:1fr!important;gap:14px}
+ #uporedi .sel{font-size:16px}
+ .sug button{padding:14px;min-height:48px;font-size:16px;gap:10px}
+ .sug small{white-space:nowrap}
+ #cmp.scroll{overflow:visible}
+ #cmp table{min-width:0;width:100%;table-layout:fixed;margin-top:18px;border-collapse:separate;border-spacing:0}
+ #cmp th{font-size:15px;line-height:1.2;padding:12px 6px;word-break:break-word;hyphens:auto;vertical-align:bottom}
+ #cmp td{font-size:15px;padding:11px 6px;word-break:break-word;vertical-align:middle}
+ #cmp th:first-child,#cmp td:first-child{width:32%}
+ #cmp td:first-child{font-size:12.5px;line-height:1.25;padding-left:2px}
+ #cmp td[style]{font-size:12px!important;line-height:1.3}
+ #cmp td.w{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:8px}
+ #cmp .verdict{font-size:19px;line-height:1.25;padding:18px;margin-top:16px;text-align:center}
+}
 </style>
 </head>
 <body>
