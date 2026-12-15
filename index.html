@@ -114,7 +114,8 @@ nav .soc a{background:var(--bg);color:var(--ink);padding:12px;gap:0}
 <svg viewBox="0 0 200 380"><rect x="10" y="5" width="180" height="370" rx="34" fill="#ff5a36"/><rect x="22" y="18" width="156" height="344" rx="24" fill="#fffdf8"/><rect x="78" y="28" width="44" height="12" rx="6" fill="#16140f"/><rect x="38" y="64" width="90" height="14" rx="7" fill="#16140f"/><rect x="38" y="88" width="60" height="14" rx="7" fill="#ff5a36"/><rect x="38" y="130" width="124" height="70" rx="14" fill="#f1e9d9"/><rect x="38" y="212" width="124" height="70" rx="14" fill="#f1e9d9"/><path d="M150 150h-30M150 172h-18M150 232h-30M150 254h-18" stroke="#16140f" stroke-width="5" stroke-linecap="round"/><rect x="38" y="304" width="124" height="38" rx="19" fill="#16140f"/></svg></div>
 <div class="panel">
 <div class="grid">
-<div><label class="t" for="bud">Budžet (KM)</label><input type="number" id="bud" value="700" min="100" step="50"></div>
+<div><label class="t" for="bud">Budžet - najviše (KM)</label><input type="number" id="bud" value="700" min="100" step="50"></div>
+<div><label class="t" for="minb">Najmanje (KM)</label><input type="number" id="minb" placeholder="auto (budžet - 50)" min="0" step="50"></div>
 <div><label class="t" for="os">Sistem</label><select id="os"><option value="">Svejedno</option><option>Android</option><option>iOS</option></select></div>
 <div><label class="t" for="br">Brend</label><select id="br"></select></div>
 <div><label class="t" for="ram">RAM (najmanje)</label><select id="ram"><option value="0">Svejedno</option><option value="6">6 GB</option><option value="8">8 GB</option><option value="12">12 GB</option></select></div>
@@ -325,25 +326,39 @@ $("#col").innerHTML='<option value="">Svejedno</option>'+uniq(P.flatMap(p=>p[6])
 const Y={"iPhone 17e":2026,"Samsung Galaxy S26":2026,"Samsung Galaxy S26+":2026,"Samsung Galaxy S26 Ultra":2026,"Samsung Galaxy A37":2026,"Samsung Galaxy A57":2026,"Samsung Galaxy Z Fold8":2026,"iPhone 16e":2025,"iPhone 16":2024,"iPhone 16 Plus":2024,"iPhone 16 Pro":2024,"iPhone 16 Pro Max":2024,"iPhone 15":2023,"iPhone 15 Plus":2023,"iPhone 14":2022,"iPhone 13":2021,"Samsung Galaxy A16":2024,"Samsung Galaxy A06":2024,"Samsung Galaxy S24 FE":2024,"Samsung Galaxy S24 Ultra":2024,"Samsung Galaxy Z Flip6":2024,"Redmi 14C":2024,"Redmi 13":2024,"Redmi Note 14":2024,"Redmi Note 14 Pro":2024,"Redmi Note 14 Pro+":2024,"Xiaomi 14T":2024,"Xiaomi 14T Pro":2024,"Google Pixel 9":2024,"Google Pixel 9 Pro":2024,"Motorola Moto G85":2024,"Honor X7c":2024,"Realme 14x 5G":2024};
 const bar=v=>`<b style="width:${v*10}%"></b>`;
 $("#go").onclick=async()=>{bump();
- const bud=+$("#bud").value||0,os=$("#os").value,br=$("#br").value,ram=+$("#ram").value,mem=+$("#mem").value,col=$("#col").value,siz=$("#siz").value,g5=$("#g5").checked;
+ const max=+$("#bud").value||0,minIn=+$("#minb").value||0;
+ // opseg: ako "najmanje" nije upisano, uzmi max-50 (npr. 700 -> 650-700), za velike budžete ~93%
+ const min=minIn>0?Math.min(minIn,max):(max>=1000?Math.round(max*.93/10)*10:Math.max(0,max-50));
+ const os=$("#os").value,br=$("#br").value,ram=+$("#ram").value,mem=+$("#mem").value,col=$("#col").value,siz=$("#siz").value,g5=$("#g5").checked;
  const w={cam:1,bat:1,perf:1};
  document.querySelectorAll("#pr input[value]:checked").forEach(c=>w[c.value]=3);
- const ok=p=>(!os||p[3]===os)&&(!br||p[1]===br)&&p[4]>=ram&&p[5]>=mem&&(!col||p[6].includes(col))&&(!g5||p[7])&&(!siz||(siz==="s"?p[8]<=6.4:p[8]>=6.5));let all=P.filter(p=>p[2]<=bud&&ok(p)),near=false;
- let l=all.filter(p=>!p[13]);if(l.length<2)l=l.concat(all.filter(p=>p[13]));
- l.forEach(p=>p.s=p[10]*w.perf+p[11]*w.cam+p[12]*w.bat+p[2]/bud*4+((Y[p[0]]||2025)-2025)*2.5-(p[13]?20:0));
- l.sort((x,y)=>y.s-x.s);l=l.slice(0,10);
+ const ok=p=>(!os||p[3]===os)&&(!br||p[1]===br)&&p[4]>=ram&&p[5]>=mem&&(!col||p[6].includes(col))&&(!g5||p[7])&&(!siz||(siz==="s"?p[8]<=6.4:p[8]>=6.5));
+ // cijena u bazi je samo PROCJENA za predizbor; odlučuje stvarna cijena iz prodavnice (provjerava server)
+ const mid=(min+max)/2,dist=p=>Math.abs(p[2]-mid)/mid;
+ const pool=P.filter(p=>ok(p)&&p[2]<=max*2.5&&p[2]>=min*.35);
+ const cand=[...pool.filter(p=>!p[13]).sort((x,y)=>dist(x)-dist(y)),...pool.filter(p=>p[13]).sort((x,y)=>dist(x)-dist(y))];
  const r=$("#res");
  const none=m=>{r.innerHTML=`<div class="card" style="grid-column:1/-1"><h3>${m}</h3><p>Povećaj budžet ili popusti neki filter.</p></div>`};
- if(!l.length)return none(`Nema telefona za ${bud} KM`);
- r.innerHTML=`<div class="card" style="grid-column:1/-1"><b>Tražim u prodavnicama…</b></div>`;
- const chk=await Promise.all(l.map(p=>fetch(`/api/find?q=${enc(p[0])}&u=${p[13]?1:0}&p=${p[2]}`).then(x=>x.json()).then(j=>({p,url:j.url,shop:j.shop})).catch(()=>({p,err:1}))));
+ if(!cand.length)return none(`Nema telefona za ${min}-${max} KM`);
+ r.innerHTML=`<div class="card" style="grid-column:1/-1"><b>Tražim u prodavnicama i provjeravam stvarne cijene…</b></div>`;
+ const ask=p=>fetch(`/api/find?q=${enc(p[0])}&u=${p[13]?1:0}&min=${min}&max=${max}`).then(x=>x.json()).then(j=>({p,url:j.url,shop:j.shop,price:j.price,others:j.others||[]})).catch(()=>({p,err:1}));
+ const isShop=c=>c.shop&&c.shop!=="OLX";
+ let chk=[];
+ for(let i=0;i<cand.length&&i<18;i+=6){
+  chk=chk.concat(await Promise.all(cand.slice(i,i+6).map(ask)));
+  if(chk.every(c=>c.err))break;
+  if(chk.filter(c=>c.url&&isShop(c)).length>=2)break;
+ }
  const off=chk.every(c=>c.err);
- const got=off?l.slice(0,2).map(p=>({p,url:lucky(p[0],p[13]),shop:""})):chk.filter(c=>c.url).slice(0,2);
- if(!got.length)return none(`Trenutno nema telefona za ${bud} KM u prodavnicama`);
- r.innerHTML=got.map(({p,url,shop},i)=>`<div class="card"><div class="rank">${i?"Druga opcija":"Prvi izbor"}</div><h3>${p[0]}</h3><div class="price">od ${p[2]} KM</div>
+ const sc=c=>c.p[10]*w.perf+c.p[11]*w.cam+c.p[12]*w.bat+(c.price/max)*4+((Y[c.p[0]]||2025)-2025)*2.5-(c.p[13]?20:0);
+ // prvo radnje (Univerzalno, fonTELe, ProComp...), OLX tek ako ne ima dovoljno; unutar toga po ocjeni
+ const found=chk.filter(c=>c.url&&c.price>=min&&c.price<=max).sort((x,y)=>(isShop(y)-isShop(x))||(sc(y)-sc(x)));
+ const got=off?cand.slice(0,2).map(p=>({p,url:lucky(p[0],p[13]),shop:"",price:null,others:[]})):found.slice(0,2);
+ if(!got.length)return none(`Trenutno nema telefona od ${min} do ${max} KM u prodavnicama`);
+ r.innerHTML=(off?`<div class="card" style="grid-column:1/-1"><b>Provjera cijena trenutno ne radi, pa ne mogu garantovati cijenu. Provjeri je na linku.</b></div>`:"")+got.map(({p,url,shop,price,others},i)=>`<div class="card"><div class="rank">${i?"Druga opcija":"Prvi izbor"}</div><h3>${p[0]}</h3><div class="price">${price!=null?price+" KM":"cijenu provjeri u radnji"}</div>${shop?`<div style="color:var(--mut);font-size:13px;margin-top:2px">cijena u: ${shop}${shop==="OLX"?" (oglas)":""}</div>`:""}
  <div class="tags"><span>${p[4]} GB RAM</span><span>${p[5]} GB</span><span>${p[8]}"</span><span>${p[9]} mAh</span>${p[7]?"<span>5G</span>":""}${p[13]?"<span>Polovan</span>":""}<span>${p[6].join(", ")}</span></div>
  <div class="bars"><div>Performanse${bar(p[10])}</div><div>Kamera${bar(p[11])}</div><div>Baterija${bar(p[12])}</div></div>
- <a class="btn" style="display:inline-block;text-decoration:none;margin-top:18px" href="${url}" target="_blank" rel="noopener">Pogledaj telefon${shop?" ("+shop+")":""} →</a></div>`).join("");
+ <a class="btn" style="display:inline-block;text-decoration:none;margin-top:18px" href="${url}" target="_blank" rel="noopener">Pogledaj telefon${shop?" ("+shop+")":""} →</a>${others.length?`<div style="font-size:13px;color:var(--mut);margin-top:10px">Još: ${others.map(o=>`<a href="${o.url}" target="_blank" rel="noopener">${o.shop} ${o.price} KM</a>`).join(" · ")}</div>`:""}</div>`).join("");
 };
 
 // poređenje
